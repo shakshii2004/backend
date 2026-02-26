@@ -69,6 +69,11 @@ router.get("/:id", authMiddleware, async (req, res) => {
       return res.status(404).json({ message: "Group not found" });
     }
 
+    // Membership check
+    if (!group.members.some(m => m._id.toString() === req.user.id)) {
+      return res.status(403).json({ message: "Not authorized to view this group" });
+    }
+
     res.json(group);
   } catch (err) {
     console.error("Fetch Group Error:", err);
@@ -77,7 +82,39 @@ router.get("/:id", authMiddleware, async (req, res) => {
 });
 
 /**
- * ADD MEMBER TO GROUP
+ * ADD MEMBER TO GROUP (Sync with frontend PATCH /:id/members)
+ */
+router.patch("/:id/members", authMiddleware, async (req, res) => {
+  try {
+    const { userId } = req.body;
+
+    const group = await Group.findById(req.params.id);
+
+    if (!group) {
+      return res.status(404).json({ message: "Group not found" });
+    }
+
+    // Membership check: Only current members can add new members
+    if (!group.members.map(m => m.toString()).includes(req.user.id)) {
+      return res.status(403).json({ message: "Only group members can add new members" });
+    }
+
+    // Add without duplicates (handle ObjectId casting)
+    if (!group.members.map(m => m.toString()).includes(userId)) {
+      group.members.push(userId);
+    }
+
+    await group.save();
+
+    res.json(group);
+  } catch (err) {
+    console.error("Add Member Error:", err);
+    res.status(500).json({ message: "Server error while adding member" });
+  }
+});
+
+/**
+ * ADD MEMBER TO GROUP (Legacy PUT route)
  */
 router.put("/:id/add-member", authMiddleware, async (req, res) => {
   try {
@@ -89,8 +126,13 @@ router.put("/:id/add-member", authMiddleware, async (req, res) => {
       return res.status(404).json({ message: "Group not found" });
     }
 
+    // Membership check: Only current members can add new members
+    if (!group.members.map(m => m.toString()).includes(req.user.id)) {
+      return res.status(403).json({ message: "Only group members can add new members" });
+    }
+
     // Add without duplicates
-    if (!group.members.includes(userId)) {
+    if (!group.members.map(m => m.toString()).includes(userId)) {
       group.members.push(userId);
     }
 

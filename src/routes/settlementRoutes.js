@@ -16,6 +16,11 @@ router.get("/:groupId", authMiddleware, async (req, res) => {
 
     if (!group) return res.status(404).json({ message: "Group not found" });
 
+    // Membership check
+    if (!group.members.map(m => m.toString()).includes(req.user.id)) {
+      return res.status(403).json({ message: "Not authorized to view settlements for this group" });
+    }
+
     const settlementsRaw = calculateSettlements(
       expenses,
       group.members.map((m) => m.toString())

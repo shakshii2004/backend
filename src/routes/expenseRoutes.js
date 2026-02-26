@@ -7,13 +7,20 @@ const router = express.Router();
 // CREATE EXPENSE
 router.post("/", authMiddleware, async (req, res) => {
   try {
-    const { group, description, amount, splitBetween, paidBy } = req.body;
+    const { group: groupId, description, amount, splitBetween, paidBy } = req.body;
+
+    // Membership check
+    const GroupModel = (await import("../models/Group.js")).default;
+    const group = await GroupModel.findById(groupId);
+    if (!group || !group.members.map(m => m.toString()).includes(req.user.id)) {
+      return res.status(403).json({ message: "Not authorized to add expenses to this group" });
+    }
 
     const expense = await Expense.create({
-      group,
+      group: groupId,
       description,
       amount,
-      paidBy: paidBy || req.user.id, // Use provided paidBy or fallback to authenticated user
+      paidBy: paidBy || req.user.id,
       splitBetween
     });
 
@@ -25,10 +32,19 @@ router.post("/", authMiddleware, async (req, res) => {
 });
 
 // GET EXPENSES BY GROUP
-router.get("/:groupId", async (req, res) => {
+router.get("/:groupId", authMiddleware, async (req, res) => {
   try {
+    const groupId = req.params.groupId;
+
+    // Membership check
+    const GroupModel = (await import("../models/Group.js")).default;
+    const group = await GroupModel.findById(groupId);
+    if (!group || !group.members.map(m => m.toString()).includes(req.user.id)) {
+      return res.status(403).json({ message: "Not authorized to view expenses for this group" });
+    }
+
     const expenses = await Expense.find({
-      group: req.params.groupId
+      group: groupId
     });
     res.json(expenses);
   } catch (err) {
@@ -36,10 +52,16 @@ router.get("/:groupId", async (req, res) => {
   }
 });
 
-// GET ALL EXPENSES
+// GET ALL EXPENSES (Filtered by user's groups)
 router.get("/", authMiddleware, async (req, res) => {
   try {
-    const expenses = await Expense.find();
+    const GroupModel = (await import("../models/Group.js")).default;
+    const userGroups = await GroupModel.find({ members: req.user.id });
+    const userGroupIds = userGroups.map(g => g._id);
+
+    const expenses = await Expense.find({
+      group: { $in: userGroupIds }
+    });
     res.json(expenses);
   } catch (err) {
     res.status(500).json({ message: err.message });
