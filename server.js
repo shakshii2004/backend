@@ -26,4 +26,8 @@ app.use("/api/settlements", settlementRoutes);
 
 const PORT = process.env.PORT || 5000;
 
+<<<<<<< HEAD
 app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+=======
+app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+>>>>>>> 351690546cc6102592f721c0305846abc00ba199
